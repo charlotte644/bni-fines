@@ -687,12 +687,13 @@
     'Stuart Meikle', 'Sue Iannucci', 'Trae Williams'];
   // Late joiners get their own deadline for every step (Joel joined 11 Dec: until the end of Sunday 13 Dec).
   var LATE = { 'Joel Hoepstine': '2026-12-14T00:00:00Z' };
+  var VISITORS = ['Joel Hoepstine'];  // special visitors: can do every step, but aren't up for the members' awards
   function shut(name, iso) { return new Date() >= new Date(LATE[name] || iso); }
   var lateWho = (function () { var n = new URLSearchParams(location.search).get('who'); if (!n) try { n = localStorage.getItem('xmasWho'); } catch (e) {} return LATE[n] ? n : ''; })();
 
   /* ---------- Step-by-step wizard ---------- */
   var who = document.getElementById('who'), STATUS = null, step = 0, emailedNow = false;
-  MEMBERS.forEach(function (n) { who.add(new Option(n, n)); });
+  MEMBERS.forEach(function (n) { who.add(new Option(n + (VISITORS.indexOf(n) > -1 ? ' (special visitor)' : ''), n)); });
   function me() { return who.value; }
   var panels = [].slice.call(document.querySelectorAll('.panel'));
   var steps = [].slice.call(document.querySelectorAll('#stepper li'));
@@ -738,7 +739,11 @@
       .catch(function () { STATUS = null; say('wMsg', '', ''); go(1); })
       .then(function () { btn.disabled = false; });
   });
-  who.addEventListener('change', function () { STATUS = null; paint(); });
+  who.addEventListener('change', function () {
+    // Picking a name with its own deadline (or leaving one) reloads, so the right steps open or close for that person
+    if ((LATE[who.value] ? who.value : '') !== lateWho) { try { localStorage.setItem('xmasWho', who.value); } catch (e) {} location.replace(location.pathname + '?who=' + encodeURIComponent(who.value)); return; }
+    STATUS = null; paint();
+  });
 
   function saved(r, msgId, text, then) {
     if (!r.ok) throw new Error(r.error);
@@ -890,7 +895,7 @@
     g[1].forEach(function (a) {
       html += '<label class="award"><span><span class="an">' + a[0] + '</span><span class="ad">' + a[1] + '</span></span>' +
         '<select data-award="' + a[0] + '"><option value="">Choose a member (or skip)</option>' +
-        MEMBERS.map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('') + '</select></label>';
+        MEMBERS.filter(function (n) { return VISITORS.indexOf(n) < 0; }).map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('') + '</select></label>';
     });
   });
   list.innerHTML = html;
