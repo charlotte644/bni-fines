@@ -693,7 +693,7 @@
 
   /* ---------- Step-by-step wizard ---------- */
   var who = document.getElementById('who'), STATUS = null, step = 0, emailedNow = false;
-  MEMBERS.forEach(function (n) { who.add(new Option(n + (VISITORS.indexOf(n) > -1 ? ' (special visitor)' : ''), n)); });
+  MEMBERS.forEach(function (n) { who.add(new Option(n, n)); });
   function me() { return who.value; }
   var panels = [].slice.call(document.querySelectorAll('.panel'));
   var steps = [].slice.call(document.querySelectorAll('#stepper li'));
