@@ -682,9 +682,13 @@
   function fail(id) { return function (err) { say(id, 'err', err.message || 'Something went wrong. Please try again.'); }; }
 
   var MEMBERS = ['Adam Shephard', 'Alex Jones', 'Andy Mackinson', 'Anthony Williams', 'Charlotte Warren', 'Chris Ashley', 'Chris MacManus', 'Clive Thomas',
-    'Daniel Harris', 'Dawn Evans', 'Gareth Rees', 'Jonathan Davies', 'Kath Hiscock', 'Lee Howells', 'Martin Britton', 'Michelle Barber', 'Philip Grunewald',
+    'Daniel Harris', 'Dawn Evans', 'Gareth Rees', 'Joel Hoepstine', 'Jonathan Davies', 'Kath Hiscock', 'Lee Howells', 'Martin Britton', 'Michelle Barber', 'Philip Grunewald',
     'Richard Metcalfe', 'Robbie Williams', 'Seamus Sullivan', 'Siân Roberts', 'Spencer Clarke', 'Steve Western', 'Steve Williams', 'Stuart Bourne',
     'Stuart Meikle', 'Sue Iannucci', 'Trae Williams'];
+  // Late joiners get their own deadline for every step (Joel joined 11 Dec: until the end of Sunday 13 Dec).
+  var LATE = { 'Joel Hoepstine': '2026-12-14T00:00:00Z' };
+  function shut(name, iso) { return new Date() >= new Date(LATE[name] || iso); }
+  var lateWho = (function () { var n = new URLSearchParams(location.search).get('who'); if (!n) try { n = localStorage.getItem('xmasWho'); } catch (e) {} return LATE[n] ? n : ''; })();
 
   /* ---------- Step-by-step wizard ---------- */
   var who = document.getElementById('who'), STATUS = null, step = 0, emailedNow = false;
@@ -798,7 +802,7 @@
   var mealForm = document.getElementById('mealForm');
   mealForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (new Date() >= new Date('2026-12-05T00:00:00Z')) { say('mMsg', 'err', 'Menu choices have closed. Please message Michelle or Charlotte.'); return; }
+    if (shut(me(), '2026-12-05T00:00:00Z')) { say('mMsg', 'err', 'Menu choices have closed. Please message Michelle or Charlotte.'); return; }
     var pick = function (n) { var r = mealForm.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; };
     var d = { action: 'meal', name: me(), starter: pick('starter'), main: pick('main'), dessert: pick('dessert'), diet: document.getElementById('mDiet').value.trim() };
     if (!d.starter || !d.main || !d.dessert) { say('mMsg', 'err', 'Please choose a starter, a main and a dessert.'); return; }
@@ -904,7 +908,7 @@
   sels.forEach(function (s) { s.addEventListener('change', refreshSelf); });
   document.getElementById('voteForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    if (new Date() >= new Date('2026-12-12T00:00:00Z')) { say('vMsg', 'err', 'Voting has closed.'); return; }
+    if (shut(me(), '2026-12-12T00:00:00Z')) { say('vMsg', 'err', 'Voting has closed.'); return; }
     var votes = {};
     sels.forEach(function (s) { if (s.value) votes[s.getAttribute('data-award')] = s.value; });
     if (!Object.keys(votes).length) { say('vMsg', 'err', 'Please pick a member for at least one award.'); return; }
@@ -920,7 +924,7 @@
     4: ['2026-12-12T00:00:00Z', 'Online confessions closed on Friday 11 December. You can still bring yours on paper on the day!'],
     2: ['2026-12-12T00:00:00Z', 'Sorry, voting closed on Friday 11 December. The winners will be revealed at dinner!'] };
   Object.keys(CLOSES).forEach(function (k) {
-    if (new Date() < new Date(CLOSES[k][0])) return;
+    if (!shut(lateWho, CLOSES[k][0])) return;
     var p = document.querySelector('.panel[data-step="' + k + '"]'), f = p.querySelector('form');
     var note = document.createElement('p'); note.className = 'closednote'; note.textContent = CLOSES[k][1];
     var nav = document.createElement('div'); nav.className = 'nav';
