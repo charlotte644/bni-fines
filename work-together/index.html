@@ -118,6 +118,21 @@
   .act .ic i { background: var(--red); color: #fff; }
   .foot { display: none; margin: 22px 4px 0; font-size: 13px; color: var(--muted); } .finished .foot { display: block; }
   @media (max-width: 420px) { .top h1 { font-size: 27px; } .q h2 { font-size: 21px; } .m { grid-template-columns: 58px 1fr; } .m .lg { width: 58px; height: 42px; } }
+  /* member view */
+  .mb { display: flex; justify-content: flex-end; margin: -24px 0 14px; }
+  .mbtn { border: 1.5px solid rgba(255,255,255,.85); background: rgba(255,255,255,.14); color: #fff; border-radius: 999px; padding: 8px 15px; font-size: 14.5px; font-weight: 700; }
+  .mbtn:hover { background: rgba(255,255,255,.26); }
+  .mv select { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #F7F3EF; border: 1.5px solid transparent; border-radius: 11px; padding: 11px 13px; margin-top: 12px; }
+  .mv .big { margin: 14px 0 4px; font-size: 44px; font-weight: 800; color: var(--red-d); line-height: 1; letter-spacing: -.02em; }
+  .mv .big small { font-size: 17px; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+  .mv h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 800; }
+  .mv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .mv li { background: #F7F3EF; border-radius: 12px; padding: 11px 13px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+  .mv li b { display: block; font-size: 15px; line-height: 1.25; }
+  .mv li span { display: block; font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .mv .rq { border: 0; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; font-weight: 800; background: var(--red); color: #fff; white-space: nowrap; }
+  .mv .rq:hover { background: var(--red-d); } .mv .rq[disabled] { background: #2F7D5B; cursor: default; }
+  .mv .er { margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -382,7 +397,7 @@ function siteSteps() {
 }
 function detailsHtml() {
   var f = function (id, label, type, ph, extra) { return '<label class="fd"><span>' + label + '</span><input id="' + id + '" type="' + type + '"' + (ph ? ' placeholder="' + ph + '"' : '') + (extra || '') + '></label>'; };
-  return '<form class="q" id="who" novalidate><div class="meta"><span>Your details</span><span>Before we start</span></div><div class="bar"><i style="width:3%"></i></div><h2 class="ch">Tell us about you</h2><p class="eg">Then we’ll show you who could help you, and who you could help.</p><div class="fds">' +
+  return '<div class="mb"><button type="button" class="mbtn" id="iam">I am a member</button></div><form class="q" id="who" novalidate><div class="meta"><span>Your details</span><span>Before we start</span></div><div class="bar"><i style="width:3%"></i></div><h2 class="ch">Tell us about you</h2><p class="eg">Then we’ll show you who could help you, and who you could help.</p><div class="fds">' +
     f('fName', 'Your name', 'text', '', ' autocomplete="name"') + f('fCo', 'Company name', 'text', '', ' autocomplete="organization"') + f('fWeb', 'Company website', 'text', 'www.yourcompany.co.uk', ' autocomplete="url" inputmode="url"') + f('fMail', 'Email', 'email', '', ' autocomplete="email"') + f('fTel', 'Phone number', 'tel', '', ' autocomplete="tel"') + f('fDate', 'When did you visit?', 'date', '', ' value="' + today + '" max="' + today + '"') +
     '<div class="fd"><span>How was your visit?</span><div class="stars" role="group" aria-label="Rate your visit out of 5">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-s="' + n + '" aria-label="' + n + ' out of 5"' + (n <= stars ? ' class="on"' : '') + '>★</button>'; }).join('') + '</div></div><label class="fd"><span>A sentence or two about your visit</span><textarea id="fNote" rows="3" maxlength="300"></textarea></label>' +
     '<input id="fTrap" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">' +
@@ -426,7 +441,8 @@ function saveResults(a, r) {
 }
 function draw() {
   var el = document.getElementById('flow'), n = path.length, html;
-  document.body.classList.toggle('going', !!me); document.body.classList.toggle('finished', !!me && n >= TOTAL && watched);
+  document.body.classList.toggle('going', !!me || memberMode); document.body.classList.toggle('finished', !!me && n >= TOTAL && watched);
+  if (memberMode) { el.innerHTML = memberHtml(); return; }
   if (!me) { el.innerHTML = detailsHtml(); return; }
   if (n < TOTAL) {
     var q = ask(n);
@@ -498,6 +514,52 @@ function ask(n) {
   if (n === 8) return { p: 'How you work', t: 'What do your customers usually need next?', c: NEXT.map(function (x) { return x[0]; }) };
   var w = WHO[n - 9]; return { p: 'Who you work with', t: w[0], e: w[1] };
 }
+// Members: "I am a member" shows the Givers Gain Trails you are in (read live from trails.html), with a request button for the rest.
+var memberMode = false, memberKey = '', GG = null, ggErr = false, asked = {};
+try { memberKey = localStorage.getItem('intrepidMember') || ''; } catch (e) {}
+function loadTrails() {
+  if (GG || ggErr) return;
+  fetch('trails.html?v=' + Date.now()).then(function (r) { return r.text(); }).then(function (t) {
+    var a = t.indexOf('var P = '), b = t.indexOf('var LABEL');
+    GG = new Function(t.slice(a, b) + '\nreturn { P: P, TR: TR };')();
+    if (memberKey && !GG.P[memberKey]) memberKey = '';
+    if (memberMode) draw();
+  }).catch(function () { ggErr = true; if (memberMode) draw(); });
+}
+function memberHtml() {
+  var back = '<div class="ctl"><button class="txt" type="button" id="notMember">Back to the visitor page</button></div>';
+  if (ggErr) return '<div class="q mv"><h2 class="ch">Sorry, the trails didn’t load</h2><p class="eg">Please check your signal and try again.</p>' + back + '</div>';
+  if (!GG) { loadTrails(); return '<div class="q mv"><h2 class="ch">Loading the trails…</h2>' + back + '</div>'; }
+  if (!memberKey) {
+    var keys = Object.keys(GG.P).sort(function (x, y) { return GG.P[x][0].localeCompare(GG.P[y][0]); });
+    return '<div class="q mv"><div class="meta"><span>Members</span><span>Givers Gain Trails</span></div><h2 class="ch">Which member are you?</h2><p class="eg">See how many Givers Gain Trails you’re in, and ask to join the others.</p>' +
+      '<select id="mPick" aria-label="Your name"><option value="">Choose your name</option>' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(GG.P[k][0]) + '</option>'; }).join('') + '</select>' +
+      '<button class="go" type="button" id="mShow">Show my trails</button>' + back + '</div>';
+  }
+  var mine = [], rest = [];
+  GG.TR.forEach(function (r) { var st = r[2].filter(function (x) { return x[0] === memberKey; }); if (st.length) mine.push([r[0], st.map(function (x) { return x[1]; }).join('; ')]); else rest.push(r[0]); });
+  var nm = GG.P[memberKey][0];
+  return '<div class="q mv"><div class="meta"><span>' + esc(nm) + '</span><button class="txt" type="button" id="mChange">Not you?</button></div>' +
+    '<h2 class="ch">Your Givers Gain Trails</h2><p class="big">' + mine.length + ' <small>of ' + GG.TR.length + ' trails</small></p>' +
+    (mine.length ? '<h3>You’re in</h3><ul>' + mine.map(function (x) { return '<li><div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div></li>'; }).join('') + '</ul>' : '<p class="eg">You’re not in any trails yet.</p>') +
+    (rest.length ? '<h3>Not in yet</h3><ul>' + rest.map(function (t) { var k = memberKey + '|' + t; return '<li><div><b>' + esc(t) + '</b></div><button class="rq" type="button" data-t="' + esc(t) + '"' + (asked[k] ? ' disabled>Requested' : '>Ask to join') + '</button></li>'; }).join('') + '</ul>' : '') +
+    '<p class="er" id="mErr" role="alert" hidden></p>' + back + '</div>';
+}
+function askJoin(btn) {
+  var t = btn.dataset.t, k = memberKey + '|' + t, err = document.getElementById('mErr');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  post({ action: 'join', member: GG.P[memberKey][0], trail: t }).then(function (r) {
+    if (!r.ok) throw 0; asked[k] = 1; btn.textContent = 'Requested';
+  }).catch(function () { btn.disabled = false; btn.textContent = 'Ask to join'; if (err) { err.hidden = false; err.textContent = 'Sorry, that didn’t go through. Please try again.'; } });
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'iam') { memberMode = true; draw(); window.scrollTo(0, 0); return; }
+  if (b.id === 'notMember') { memberMode = false; draw(); window.scrollTo(0, 0); return; }
+  if (b.id === 'mChange') { memberKey = ''; try { localStorage.removeItem('intrepidMember'); } catch (x) {} draw(); return; }
+  if (b.id === 'mShow') { var v = document.getElementById('mPick').value; if (!v) return; memberKey = v; try { localStorage.setItem('intrepidMember', v); } catch (x) {} draw(); window.scrollTo(0, 0); return; }
+  if (b.dataset.t && memberMode) { askJoin(b); return; }
+});
 draw();
 </script>
 </body>
